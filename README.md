@@ -1,0 +1,91 @@
+# is_share_point_module
+
+intersyntactic's SharePoint module: the files in one Microsoft 365 folder,
+listed and read through Microsoft Graph as tools, with the grants that let
+them fetch exactly those files and nothing else. A folder can be in a
+SharePoint library or in OneDrive, which is SharePoint underneath.
+
+What is inside a file is not this package's business. A Word document's
+text comes from [is_documents_module](https://pub.dev/packages/is_documents_module),
+which turns bytes into a document without knowing where the bytes came
+from. This package knows where they live and how to fetch them.
+
+## Tools over a folder's files
+
+`listDocuments(files)` and `readDocument(files, byDefault:, atMost:)` are
+the two tools, each an is_tool `ToolHandler`. `files` is a `DriveFolder`:
+one folder in a SharePoint or OneDrive drive, its drive and item ids
+(`GraphId`s) as configured, and the sign-in that reads it, such as an app
+granted that folder through Sites.Selected. Each call is one `Program.fetch`, a
+GET to `graph.microsoft.com` with no body: the listing kept as text, the
+file, addressed by its name in the folder, kept as bytes. A response with
+any other body, or none, is an error saying what Graph answered, never an
+empty document. A name that is not a `.docx` is refused before anything is
+fetched.
+
+`files.grantToFetch` is the is_flight_rules `GrantToFetch` both tools need:
+the folder's listing, which must carry a `$select` of only the fields the
+model is shown (without one, Graph adds a no-sign-in `downloadUrl` to every
+file), and a file in it by name,
+`…/items/{folder}:/{name}:/content`, going as the sign-in. It is built from
+the same paths the tools fetch, so it can't drift from them. It is for
+whoever writes the rules, at configuration time, for a person to approve; a
+running tool proposes requests and never grants them.
+
+What the model is given:
+
+- `listDocumentsSpec` (`list_documents`, no input): a `FolderListing`, read
+  from a Graph `children` page with `FolderListing.fromGraph`, newest
+  first, each item's name, size and when it changed, and whether Graph has
+  more than one page.
+- `readDocumentSpec(byDefault:, atMost:)` (`read_document {name, offset?,
+  maxChars?}`): a `DocumentPassage`, made with `DocumentPassage.read(call,
+  bytes)`. `maxChars` is 20,000 unasked and 100,000 at most, both shown
+  to the model in the schema; a host can pass its own. The text comes
+  back in is_documents_module's `TextWindow`, cut after a line break when
+  there is one in the window's second half, ending with a line saying which
+  characters it is, how far through the document that is, and the offset to
+  read on from. The tool's description asks the model to tell the user how
+  far it read when it answers from only part of a document. It also names
+  what reading leaves out (images, charts, equations, comments, headers and
+  footers), so the model can say an answer may depend on them rather than
+  say they aren't there.
+
+A name is a `DocumentName`: a file in the folder, never a path. The same
+call on the same bytes always gives the same text, since the loop replays a
+tool's result from the logbook.
+
+## The listing as a tool sent as data
+
+`files.listingTool` is `list_documents` as an is_tool_definition_vocabulary `OneActionTool`,
+stage 1 of tools as data: no input, and one `Fetch` of the folder's listing
+as the sign-in, whose JSON the model reads as Graph sent it. Its description
+says it returns the first page only, and that `@odata.nextLink` in the
+result means the folder holds more. `files.listingGrant` is the grant it
+needs and nothing more: the listing, and no file in the folder. Both come
+from the same ids, and the tests check that the tool's path is one its grant
+matches.
+
+```sh
+dart run is_share_point_module:listing_rules <drive> <folder> <sign-in> <row>
+```
+
+prints the two for is_flight_rules: `givenTools` for a trajectory's makeup,
+and `rules`, one `MayFetch` row of the live rules table named `<row>` and
+covering any trajectory.
+
+## Downloads leave Graph
+
+Graph answers a file's `:/content` with a 302 to a signed SharePoint
+address: `https://<tenant>.sharepoint.com` for a team site's library,
+`https://<tenant>-my.sharepoint.com` for OneDrive. The signature is the
+`tempauth` query parameter, and that address answers with the whole file to
+a request that carries no sign-in. A fetch grant here follows no redirect.
+Where Graph's redirects may go is a fact about the tenant, so it is recorded
+apart from the fetch grant; where that record lives is being settled in
+is_flight_rules.
+
+## Tests
+
+`dart test` builds small `.docx` files in the test (`test/docx_fixture.dart`)
+and fakes the fetches, so it needs neither a tenant nor a network.

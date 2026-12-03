@@ -1,9 +1,9 @@
+import 'package:is_documents_module/is_documents_module.dart'
+    show TextWindow, WordDocument;
 import 'package:is_tool_definition_vocabulary/is_tool_definition_vocabulary.dart';
 
 import 'document_name.dart';
 import 'folder_listing.dart';
-import 'text_window.dart';
-import 'word_document.dart';
 
 /// The name of the tool that lists the folder, whichever way it is sent.
 final listDocumentsName = ToolName.of('list_documents');

@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:is_airlock_api/is_airlock_api.dart';
-import 'package:is_documents_module/is_documents_module.dart';
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart';
 import 'package:is_file_request_vocabulary/is_file_request_vocabulary.dart';
 import 'package:is_flight_rules/is_flight_rules.dart';
@@ -10,6 +9,7 @@ import 'package:is_model_vocabulary/is_model_vocabulary.dart';
 import 'package:is_outcome_vocabulary/is_outcome_vocabulary.dart';
 import 'package:is_program_request_vocabulary/is_program_request_vocabulary.dart';
 import 'package:is_relative_path_vocabulary/is_relative_path_vocabulary.dart';
+import 'package:is_share_point_module/is_share_point_module.dart';
 import 'package:is_shapes/is_shapes.dart'
     show EntryId, PersonAccounts, RuleName;
 import 'package:is_tool_definition_vocabulary/is_tool_definition_vocabulary.dart';
@@ -18,7 +18,7 @@ import 'package:is_web_address_vocabulary/is_web_address_vocabulary.dart'
 import 'package:is_web_request_vocabulary/is_web_request_vocabulary.dart';
 import 'package:test/test.dart';
 
-import 'word_document_test.dart' show docx, p, r;
+import 'docx_fixture.dart' show docx, p, r;
 
 /// Proposes as the airlock would under a rules table whose one row grants
 /// [grant] anywhere: a fetch it doesn't grant never runs, and anything else

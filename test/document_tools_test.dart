@@ -1,8 +1,10 @@
-import 'package:is_documents_module/is_documents_module.dart';
+import 'package:is_documents_module/is_documents_module.dart'
+    show TextWindow;
+import 'package:is_share_point_module/is_share_point_module.dart';
 import 'package:is_tool_definition_vocabulary/is_tool_definition_vocabulary.dart';
 import 'package:test/test.dart';
 
-import 'word_document_test.dart' show docx, p, r;
+import 'docx_fixture.dart' show docx, p, r;
 
 final _spec = readDocumentSpec(byDefault: 100, atMost: 1000);
 
