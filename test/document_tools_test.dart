@@ -1,5 +1,4 @@
-import 'package:is_documents_module/is_documents_module.dart'
-    show TextWindow;
+import 'package:is_documents_module/is_documents_module.dart' show TextWindow;
 import 'package:is_share_point_module/is_share_point_module.dart';
 import 'package:is_tool_definition_vocabulary/is_tool_definition_vocabulary.dart';
 import 'package:test/test.dart';
