@@ -16,7 +16,8 @@ from. This package knows where they live and how to fetch them.
 the two tools, each an is_tool `ToolHandler`. `files` is a `DriveFolder`:
 one folder in a SharePoint or OneDrive drive, its drive and item ids
 (`GraphId`s) as configured, and the sign-in that reads it, such as an app
-granted that folder through Sites.Selected. Each call is one `Program.fetch`, a
+granted read on that one folder through Files.SelectedOperations.Selected,
+which reaches no sibling folder and no other site. Each call is one `Program.fetch`, a
 GET to `graph.microsoft.com` with no body: the listing kept as text, the
 file, addressed by its name in the folder, kept as bytes. A response with
 any other body, or none, is an error saying what Graph answered, never an
@@ -81,9 +82,11 @@ address: `https://<tenant>.sharepoint.com` for a team site's library,
 `https://<tenant>-my.sharepoint.com` for OneDrive. The signature is the
 `tempauth` query parameter, and that address answers with the whole file to
 a request that carries no sign-in. A fetch grant here follows no redirect.
-Where Graph's redirects may go is a fact about the tenant, so it is recorded
-apart from the fetch grant; where that record lives is being settled in
-is_flight_rules.
+Where Graph's redirects may go is a fact about the tenant, so it is a row
+of its own: an is_flight_rules `MayFollowRedirect` naming that one
+SharePoint origin. It applies to every fetch in the trajectories its
+`where` covers that has no redirect rule of its own, so keep that `where`
+to the trajectories that read documents.
 
 ## Tests
 
