@@ -197,10 +197,10 @@ packages:
     dependency: "direct main"
     description:
       name: is_documents_module
-      sha256: "5a979fc9a5a93feb7351715e6d9548d17881d768fed0baf8a442c2fa8e518bd5"
+      sha256: "695060a80b31106e9c6af74776940e72210da5d34316d5a2c0ba8a99d57bc55a"
       url: "https://pub.dev"
     source: hosted
-    version: "0.9.1"
+    version: "0.10.0"
   is_file_request_vocabulary:
     dependency: "direct dev"
     description:
