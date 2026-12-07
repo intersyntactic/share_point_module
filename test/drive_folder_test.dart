@@ -2,76 +2,133 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:is_airlock_api/is_airlock_api.dart';
+import 'package:is_share_point_module/is_share_point_module.dart';
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart';
 import 'package:is_file_request_vocabulary/is_file_request_vocabulary.dart';
 import 'package:is_flight_rules/is_flight_rules.dart';
 import 'package:is_model_vocabulary/is_model_vocabulary.dart';
 import 'package:is_outcome_vocabulary/is_outcome_vocabulary.dart';
+import 'package:is_pool_user_vocabulary/is_pool_user_vocabulary.dart' show Suit;
 import 'package:is_program_request_vocabulary/is_program_request_vocabulary.dart';
 import 'package:is_relative_path_vocabulary/is_relative_path_vocabulary.dart';
-import 'package:is_share_point_module/is_share_point_module.dart';
 import 'package:is_shapes/is_shapes.dart'
-    show EntryId, PersonAccounts, RuleName;
+    show PersonAccounts, RuleName, TrajectoryId;
+import 'package:is_shapes/testing.dart' show fixtureEntryId;
 import 'package:is_tool_definition_vocabulary/is_tool_definition_vocabulary.dart';
-import 'package:is_web_address_vocabulary/is_web_address_vocabulary.dart'
-    show PathPrefix;
+
 import 'package:is_web_request_vocabulary/is_web_request_vocabulary.dart';
 import 'package:test/test.dart';
 
 import 'docx_fixture.dart' show docx, p, r;
 
-/// Proposes as the airlock would under a rules table whose one row grants
-/// [grant] anywhere: a fetch it doesn't grant never runs, and anything else
-/// is carried out by a driver answering every fetch with [response]. Keeps
-/// each reach it was asked about, and each fetch it let through with the
-/// prefix granted.
+/// Proposes as the airlock would under a rules table whose one fetch row
+/// grants [grant] anywhere, beside [alsoRows]: a fetch it doesn't grant never
+/// runs, and anything else is carried out by a driver answering every fetch
+/// with [response]. Keeps each reach it was asked about, and each fetch it
+/// let through with the row that granted it and the redirects it may follow.
 final class _AirlockGranting implements ProposesActions {
-  _AirlockGranting(GrantToFetch grant, WebResponse response)
-    : _rules = RulesVersion(
-        EntryId.of(Uint8List.fromList([1])),
-        RulesTable.of(
-          startingModel: ModelAndSignIn(
-            signIn: ModelSignInName.parse('claude-team')!,
-            model: ModelName.parse('claude-opus-5-5')!,
-          ),
-          people: PersonAccounts.of({}),
-          rules: [
-            MayFetch(
-              name: RuleName.parse('fetch-folder')!,
-              where: const Anywhere(),
-              grant: grant,
-            ),
-          ],
-        )!,
-      ),
-      _driven = _WebDriver(response);
+  _AirlockGranting(
+    GrantToFetch grant,
+    WebResponse response, {
+    List<Rule> alsoRows = const [],
+  }) : _rules = RulesVersion(
+         fixtureEntryId('drive folder rules'),
+         RulesTable.of(
+           startingModel: ModelAndSignIn(
+             signIn: ModelSignInName.parse('claude-team')!,
+             model: ModelName.parse('claude-opus-5-5')!,
+           ),
+           people: PersonAccounts.of({}),
+           rules: [
+             MayFetch(
+               name: RuleName.parse('fetch-folder')!,
+               where: const Anywhere(),
+               grant: grant,
+             ),
+             ...alsoRows,
+           ],
+         )!,
+       ),
+       _driven = _WebDriver(response);
 
   final RulesVersion _rules;
   final _WebDriver _driven;
   final reaches = <Reach>[];
-  final sent = <({WebFetch fetch, PathPrefix grantedPathPrefix})>[];
+  final sent = <({WebFetch fetch, RuleName row, RedirectRule redirects})>[];
 
+  static final TrajectoryOnRecord _trajectory = (
+    id: TrajectoryId.parse('a' * 64)!,
+    suit: Suit.parse('suit-1')!,
+    reply: null,
+  );
+
+  static const _notHere = Refuse(RefusedByRules('not in these tests'));
+
+  /// Decides [program] on [input] from the bytes the logbook would store,
+  /// then runs the decision entry as the web driver reads it, so the
+  /// outcome crosses the same JSON a real driver's does.
   @override
   Future<Outcome<O>> propose<I, O>(Program<I, O> program, I input) async {
-    final reach = program.reachOf(input);
-    reaches.add(reach);
-    if (reach is FetchesFromWeb) {
-      final granted = _rules.fetchGrantFor(
-        reach.origin,
-        reach.path,
-        reach.signIn,
-        leasedNow: const {},
-        pooled: const {},
-        at: null,
-      );
-      if (granted == null) return NothingRan('no grant reaches ${reach.path}');
-      sent.add((
-        fetch: reach.fetch,
-        grantedPathPrefix: granted.grantedPathPrefix,
-      ));
+    reaches.add(program.reachOf(input));
+    final stored = utf8.encode(
+      '${ActionProposedByAgentLoop.kind}\n-\n'
+      '${program.proposal(input, at: ProposedForTheModelCall.at(0))}',
+    );
+    final proposal = switch (ProposalToDecide.read(stored, _trajectory)) {
+      final ProposalToDecide p => p,
+      NotAProposalToDecide(:final why) => fail('not a proposal: $why'),
+    };
+    RuleName? row;
+    final decision = proposal.decided(
+      validUntil: DateTime.utc(2099),
+      blocked: {},
+      modelPoolOf: (_) => null,
+      onRead: (_) => _notHere,
+      onWrite: (_) => _notHere,
+      onStart: (_) => _notHere,
+      onWebRequests: (_) => _notHere,
+      onFetch: (reach) {
+        final granted = _rules.fetchGrantFor(
+          reach.origin,
+          reach.path,
+          reach.signIn,
+          leasedNow: const {},
+          pooled: const {},
+          at: null,
+        );
+        if (granted == null) {
+          return Refuse(RefusedByRules('no grant reaches ${reach.path}'));
+        }
+        row = granted.row;
+        return GrantFetch(
+          rule: granted.redirects,
+          by: AllowedByRow(granted.row, rules: granted.version),
+        );
+      },
+      onModelCall: (_) => _notHere,
+      onReply: (_) => _notHere,
+    );
+    switch (AirlockDecisionOnAction.readForDriverPool(
+      decision.toEntryBody(),
+      WebPool.web,
+    )) {
+      case NotForThisPool():
+        return switch (decision.decision) {
+          Deny(:final why) => NothingRan(why),
+          Allow() => fail('an allow for another pool'),
+        };
+      case ForThisPool(:final allow):
+        if (allow case AllowedFetch(:final granted)) {
+          sent.add((
+            fetch: granted.fetch,
+            row: row!,
+            redirects: granted.request.redirects,
+          ));
+        }
+        final outcome = await allow.carryOut(_driven);
+        if (outcome == null) return NothingRan('no driver for ${program.name}');
+        return program.outcomeFromJson(allow.outcomeToJson(outcome));
     }
-    return await program.carriedOutBy(_driven, input) ??
-        NothingRan('no driver carries out ${program.name}');
   }
 }
 
@@ -82,7 +139,7 @@ final class _WebDriver implements CarriesOutEachProgram {
   final WebResponse response;
 
   @override
-  Future<Outcome<WebResponse>> fetchFromWeb(WebFetch fetch) async =>
+  Future<Outcome<WebResponse>> fetchFromWeb(GrantedRequest fetch) async =>
       Ran(response);
 
   @override
@@ -100,18 +157,32 @@ final class _WebDriver implements CarriesOutEachProgram {
 
   @override
   Future<Outcome<List<WebResponse>>>? makeWebRequests(
-    List<ProposedRequest> requests,
+    List<GrantedRequest> requests,
   ) => null;
 
   @override
-  Future<Outcome<ModelReply>>? askTheModel(ModelCallNamingRequestEntry call) =>
-      null;
+  Future<Outcome<ModelReply>>? askTheModel(
+    ModelRequestEntryId call,
+    CallSettingsGranted granted,
+  ) => null;
 
   @override
   Future<Outcome<List<PostedMessage>>>? replyToOwnConversation(
-    ReplyContent content,
+    GrantedReply granted,
   ) => null;
 }
+
+/// A 2xx answer carrying [body].
+WebResponse _ok(ResponseBody body) => SuccessfulResponse(
+  ResponseStatus.parse(200)! as SuccessfulStatus,
+  body: body,
+);
+
+/// A [code] refusal, in Graph's words [why].
+WebResponse _refused(int code, String why) => UnsuccessfulResponse(
+  ResponseStatus.parse(code)! as UnsuccessfulStatus,
+  refusedBecause: why,
+);
 
 final _files = DriveFolder(
   drive: GraphId.parse('b!drive_1')!,
@@ -128,8 +199,18 @@ DriveFolder _filesIn(String folder, {String signIn = 'cam-graph'}) =>
     );
 
 /// A world whose rules hold [grant], by default the one [_files] gives.
-_AirlockGranting _world(WebResponse response, {GrantToFetch? grant}) =>
-    _AirlockGranting(grant ?? _files.grantToFetch, response);
+_AirlockGranting _world(
+  WebResponse response, {
+  GrantToFetch? grant,
+  List<Rule> alsoRows = const [],
+}) => _AirlockGranting(
+  grant ?? _files.grantToFetch,
+  response,
+  alsoRows: alsoRows,
+);
+
+final _teamSite = Origin.parse('https://contoso.sharepoint.com')!;
+final _oneDrive = Origin.parse('https://contoso-my.sharepoint.com')!;
 
 void main() {
   group('list_documents', () {
@@ -138,9 +219,7 @@ void main() {
         '"lastModifiedDateTime": "2026-11-19T22:14:03Z", "file": {}}]}';
 
     test('fetches the folder\'s children as text, as the sign-in', () async {
-      final world = _world(
-        const WebResponse(status: 200, body: TextBody(page)),
-      );
+      final world = _world(_ok(TextBody(page)));
       final reply = await listDocuments(_files).reply(JsonObject.of({}), world);
       expect(reply.isError, isFalse);
       expect(
@@ -148,10 +227,8 @@ void main() {
         '- Report.docx (2 KB, changed 2026-11-19 22:14 UTC)',
       );
       final granted = world.sent.single;
-      expect(
-        granted.grantedPathPrefix.value,
-        '/v1.0/drives/b!drive_1/items/01FOLDER/',
-      );
+      expect(granted.row.toString(), 'fetch-folder');
+      expect(granted.redirects, isA<FollowsNoRedirect>());
       final request = granted.fetch;
       expect(request.origin.toString(), 'https://graph.microsoft.com');
       expect(
@@ -166,7 +243,7 @@ void main() {
 
     test('another folder\'s grant is never sent', () async {
       final world = _world(
-        const WebResponse(status: 200, body: TextBody(page)),
+        _ok(TextBody(page)),
         grant: _filesIn('01OTHER').grantToFetch,
       );
       final reply = await listDocuments(_files).reply(JsonObject.of({}), world);
@@ -176,7 +253,7 @@ void main() {
 
     test('a grant to another sign-in is never sent', () async {
       final world = _world(
-        const WebResponse(status: 200, body: TextBody(page)),
+        _ok(TextBody(page)),
         grant: _filesIn('01FOLDER', signIn: 'other-graph').grantToFetch,
       );
       final reply = await listDocuments(_files).reply(JsonObject.of({}), world);
@@ -185,9 +262,7 @@ void main() {
     });
 
     test('a refusal from Graph is an error, in its words', () async {
-      final world = _world(
-        const WebResponse(status: 403, refusedBecause: 'accessDenied'),
-      );
+      final world = _world(_refused(403, 'accessDenied'));
       final reply = await listDocuments(_files).reply(JsonObject.of({}), world);
       expect(
         (reply.isError, reply.forModel),
@@ -196,9 +271,7 @@ void main() {
     });
 
     test('a listing that is not Graph\'s shape is an error', () async {
-      final world = _world(
-        const WebResponse(status: 200, body: TextBody('{"nope": 1}')),
-      );
+      final world = _world(_ok(TextBody('{"nope": 1}')));
       final reply = await listDocuments(_files).reply(JsonObject.of({}), world);
       expect(reply.isError, isTrue);
       expect(reply.forModel, contains('`value`'));
@@ -210,7 +283,7 @@ void main() {
     final bytes = Uint8List.fromList(docx(p(r('Findings: none.'))));
 
     test('fetches the file by name as bytes and reads its text', () async {
-      final world = _world(WebResponse(status: 200, body: BytesBody(bytes)));
+      final world = _world(_ok(BytesBody(bytes)));
       final reply = await handler.reply(
         JsonObject.of({'name': 'Incident report #2.docx'}),
         world,
@@ -222,11 +295,8 @@ void main() {
         '[The whole of Incident report #2.docx, 15 characters.]',
       );
       final granted = world.sent.single;
-      expect(
-        granted.grantedPathPrefix.value,
-        '/v1.0/drives/b!drive_1/items/01FOLDER:/'
-        'Incident%20report%20%232.docx:/',
-      );
+      expect(granted.row.toString(), 'fetch-folder');
+      expect(granted.redirects, isA<FollowsNoRedirect>());
       final request = granted.fetch;
       expect(
         request.path.value,
@@ -236,9 +306,57 @@ void main() {
       expect(request.keep, BodyToKeep.bytes);
     });
 
+    test("a mission's redirect row lets the read follow Graph's one hop to "
+        'the team site or OneDrive', () async {
+      final world = _world(
+        _ok(BytesBody(bytes)),
+        alsoRows: [
+          MayFollowRedirect(
+            name: RuleName.parse('graph-downloads')!,
+            where: const Anywhere(),
+            to: RedirectsTo.of([_teamSite, _oneDrive])!,
+          ),
+        ],
+      );
+      final reply = await handler.reply(
+        JsonObject.of({'name': 'Report.docx'}),
+        world,
+      );
+      expect(reply.isError, isFalse);
+      final granted = world.sent.single;
+      expect(granted.row.toString(), 'fetch-folder');
+      expect(
+        granted.redirects,
+        isA<RedirectsTo>().having(
+          (rule) => rule.sites,
+          'sites',
+          unorderedEquals([_teamSite, _oneDrive]),
+        ),
+      );
+    });
+
+    test('a redirect the rules did not follow says where it led', () async {
+      final world = _world(
+        RedirectNotFollowedResponse(
+          ResponseStatus.parse(302)! as RedirectStatus,
+          RedirectNotFollowed(WhyNotFollowed.noRedirectGranted, to: _teamSite),
+        ),
+      );
+      final reply = await handler.reply(
+        JsonObject.of({'name': 'Report.docx'}),
+        world,
+      );
+      expect(reply.isError, isTrue);
+      expect(
+        reply.forModel,
+        'Graph answered 302, a redirect to https://contoso.sharepoint.com '
+        'that was not followed (noRedirectGranted)',
+      );
+    });
+
     test('another folder\'s grant never sends a read', () async {
       final world = _world(
-        WebResponse(status: 200, body: BytesBody(bytes)),
+        _ok(BytesBody(bytes)),
         grant: _filesIn('01OTHER').grantToFetch,
       );
       final reply = await handler.reply(
@@ -250,7 +368,7 @@ void main() {
     });
 
     test('a name with a `/` is refused before it is fetched', () async {
-      final world = _world(WebResponse(status: 200, body: BytesBody(bytes)));
+      final world = _world(_ok(BytesBody(bytes)));
       final reply = await handler.reply(
         JsonObject.of({'name': 'sub/Report.docx'}),
         world,
@@ -262,9 +380,7 @@ void main() {
     test(
       'text where bytes were asked for is an error, not a document',
       () async {
-        final world = _world(
-          const WebResponse(status: 200, body: TextBody('<html>')),
-        );
+        final world = _world(_ok(TextBody('<html>')));
         final reply = await handler.reply(
           JsonObject.of({'name': 'a.docx'}),
           world,
@@ -277,9 +393,7 @@ void main() {
     );
 
     test('a missing file is Graph\'s 404, as an error', () async {
-      final world = _world(
-        const WebResponse(status: 404, refusedBecause: 'itemNotFound'),
-      );
+      final world = _world(_refused(404, 'itemNotFound'));
       final reply = await handler.reply(
         JsonObject.of({'name': 'gone.docx'}),
         world,
@@ -288,9 +402,7 @@ void main() {
     });
 
     test('bytes that are not a .docx say why', () async {
-      final world = _world(
-        WebResponse(status: 200, body: BytesBody(Uint8List.fromList([1, 2]))),
-      );
+      final world = _world(_ok(BytesBody(Uint8List.fromList([1, 2]))));
       final reply = await handler.reply(
         JsonObject.of({'name': 'odd.docx'}),
         world,
@@ -300,7 +412,7 @@ void main() {
     });
 
     test('anything but a .docx is refused before it is fetched', () async {
-      final world = _world(const WebResponse(status: 200));
+      final world = _world(_ok(const NoBody()));
       final reply = await handler.reply(
         JsonObject.of({'name': 'scan.pdf'}),
         world,
@@ -311,7 +423,7 @@ void main() {
     });
 
     test('a name with `..` is refused before it is fetched', () async {
-      final world = _world(const WebResponse(status: 200));
+      final world = _world(_ok(const NoBody()));
       final reply = await handler.reply(
         JsonObject.of({'name': 'v1..2.docx'}),
         world,
@@ -356,12 +468,8 @@ void main() {
       );
     });
 
-    bool reaches(GrantToFetch grant, WebPath path) => switch (grant.from) {
-      FromPathsMatching(:final patterns) => patterns.any(
-        (pattern) => pattern.prefixMatching(path) != null,
-      ),
-      _ => false,
-    };
+    bool reaches(GrantToFetch grant, WebPath path) =>
+        grant.from.redirectsFor(fetch.origin, path) != null;
 
     test("fetches a path its own grant matches, and another folder's "
         "doesn't", () {

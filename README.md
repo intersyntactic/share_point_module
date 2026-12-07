@@ -81,9 +81,11 @@ address: `https://<tenant>.sharepoint.com` for a team site's library,
 `https://<tenant>-my.sharepoint.com` for OneDrive. The signature is the
 `tempauth` query parameter, and that address answers with the whole file to
 a request that carries no sign-in. A fetch grant here follows no redirect.
-Where Graph's redirects may go is a fact about the tenant, so it is recorded
-apart from the fetch grant; where that record lives is being settled in
-is_flight_rules.
+Where Graph's redirects may go is a fact about the tenant, so it is a row
+of its own: an is_flight_rules `MayFollowRedirect` naming that one
+SharePoint origin. It applies to every fetch in the trajectories its
+`where` covers that has no redirect rule of its own, so keep that `where`
+to the trajectories that read documents.
 
 ## Tests
 
