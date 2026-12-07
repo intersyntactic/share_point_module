@@ -16,8 +16,7 @@ from. This package knows where they live and how to fetch them.
 the two tools, each an is_tool `ToolHandler`. `files` is a `DriveFolder`:
 one folder in a SharePoint or OneDrive drive, its drive and item ids
 (`GraphId`s) as configured, and the sign-in that reads it, such as an app
-granted read on that one folder through Files.SelectedOperations.Selected,
-which reaches no sibling folder and no other site. Each call is one `Program.fetch`, a
+granted that folder through Sites.Selected. Each call is one `Program.fetch`, a
 GET to `graph.microsoft.com` with no body: the listing kept as text, the
 file, addressed by its name in the folder, kept as bytes. A response with
 any other body, or none, is an error saying what Graph answered, never an
