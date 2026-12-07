@@ -165,10 +165,10 @@ packages:
     dependency: "direct main"
     description:
       name: is_airlock_api
-      sha256: "8fa59931efe54502ef4775c2ea6f48db43989ebb04be417e5caeb9aa6b872002"
+      sha256: "49acab1fad0d990c07818bf7f32330ca3c58263fcc5510ddf509a88de79576ee"
       url: "https://pub.dev"
     source: hosted
-    version: "0.31.0"
+    version: "0.32.0"
   is_content_id:
     dependency: transitive
     description:
@@ -242,7 +242,7 @@ packages:
     source: hosted
     version: "0.2.0"
   is_pool_user_vocabulary:
-    dependency: transitive
+    dependency: "direct dev"
     description:
       name: is_pool_user_vocabulary
       sha256: "33b3e4ccb5c489ffa2e9d3f27cebe459cb099ccede51fbada4be543128d6f9dc"
@@ -285,10 +285,10 @@ packages:
     dependency: "direct main"
     description:
       name: is_tool
-      sha256: "8d87e82fb0954971fde764c8ed676df1fe8e0dc60e681d14bc2f8439be54aa60"
+      sha256: "1f128db53ff7ff4e3c97a40352f921d9237016bb5b3e34e7fcdfe753fc0bef67"
       url: "https://pub.dev"
     source: hosted
-    version: "0.20.0"
+    version: "0.21.0"
   is_tool_definition_vocabulary:
     dependency: "direct main"
     description:

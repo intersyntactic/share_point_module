@@ -8,9 +8,11 @@ import 'package:is_file_request_vocabulary/is_file_request_vocabulary.dart';
 import 'package:is_flight_rules/is_flight_rules.dart';
 import 'package:is_model_vocabulary/is_model_vocabulary.dart';
 import 'package:is_outcome_vocabulary/is_outcome_vocabulary.dart';
+import 'package:is_pool_user_vocabulary/is_pool_user_vocabulary.dart' show Suit;
 import 'package:is_program_request_vocabulary/is_program_request_vocabulary.dart';
 import 'package:is_relative_path_vocabulary/is_relative_path_vocabulary.dart';
-import 'package:is_shapes/is_shapes.dart' show PersonAccounts, RuleName;
+import 'package:is_shapes/is_shapes.dart'
+    show PersonAccounts, RuleName, TrajectoryId;
 import 'package:is_shapes/testing.dart' show fixtureEntryId;
 import 'package:is_tool_definition_vocabulary/is_tool_definition_vocabulary.dart';
 
@@ -54,44 +56,79 @@ final class _AirlockGranting implements ProposesActions {
   final reaches = <Reach>[];
   final sent = <({WebFetch fetch, RuleName row, RedirectRule redirects})>[];
 
-  static final _addressed = AllowHead(
-    DriverPoolName.parse('web-driver')!,
-    DateTime.utc(2026, 12, 5, 12),
+  static final TrajectoryOnRecord _trajectory = (
+    id: TrajectoryId.parse('a' * 64)!,
+    suit: Suit.parse('suit-1')!,
+    reply: null,
   );
 
+  static const _notHere = Refuse(RefusedByRules('not in these tests'));
+
+  /// Decides [program] on [input] from the bytes the logbook would store,
+  /// then runs the decision entry as the web driver reads it, so the
+  /// outcome crosses the same JSON a real driver's does.
   @override
   Future<Outcome<O>> propose<I, O>(Program<I, O> program, I input) async {
-    final reach = program.reachOf(input);
-    reaches.add(reach);
-    final Allow allowed;
-    if (reach is FetchesFromWeb) {
-      final granted = _rules.fetchGrantFor(
-        reach.origin,
-        reach.path,
-        reach.signIn,
-        leasedNow: const {},
-        pooled: const {},
-        at: null,
-      );
-      if (granted == null) return NothingRan('no grant reaches ${reach.path}');
-      final allow = Allow.toFetch(
-        reach,
-        addressedTo: _addressed,
-        by: AllowedByRow(granted.row, rules: granted.version),
-        rule: granted.redirects,
-      );
-      if (allow == null) return NothingRan('the redirect rule was refused');
-      allowed = allow;
-      sent.add((
-        fetch: reach.fetch,
-        row: granted.row,
-        redirects: granted.redirects,
-      ));
-    } else {
-      allowed = Allow.withNoWebRequests(addressedTo: _addressed, by: null);
+    reaches.add(program.reachOf(input));
+    final stored = utf8.encode(
+      '${ActionProposedByAgentLoop.kind}\n-\n'
+      '${program.proposal(input, at: ProposedForTheModelCall.at(0))}',
+    );
+    final proposal = switch (ProposalToDecide.read(stored, _trajectory)) {
+      final ProposalToDecide p => p,
+      NotAProposalToDecide(:final why) => fail('not a proposal: $why'),
+    };
+    RuleName? row;
+    final decision = proposal.decided(
+      validUntil: DateTime.utc(2099),
+      blocked: {},
+      modelPoolOf: (_) => null,
+      onRead: (_) => _notHere,
+      onWrite: (_) => _notHere,
+      onStart: (_) => _notHere,
+      onWebRequests: (_) => _notHere,
+      onFetch: (reach) {
+        final granted = _rules.fetchGrantFor(
+          reach.origin,
+          reach.path,
+          reach.signIn,
+          leasedNow: const {},
+          pooled: const {},
+          at: null,
+        );
+        if (granted == null) {
+          return Refuse(RefusedByRules('no grant reaches ${reach.path}'));
+        }
+        row = granted.row;
+        return GrantFetch(
+          rule: granted.redirects,
+          by: AllowedByRow(granted.row, rules: granted.version),
+        );
+      },
+      onModelCall: (_) => _notHere,
+      onReply: (_) => _notHere,
+    );
+    switch (AirlockDecisionOnAction.readForDriverPool(
+      decision.toEntryBody(),
+      WebPool.web,
+    )) {
+      case NotForThisPool():
+        return switch (decision.decision) {
+          Deny(:final why) => NothingRan(why),
+          Allow() => fail('an allow for another pool'),
+        };
+      case ForThisPool(:final allow):
+        if (allow case AllowedFetch(:final granted)) {
+          sent.add((
+            fetch: granted.fetch,
+            row: row!,
+            redirects: granted.request.redirects,
+          ));
+        }
+        final outcome = await allow.carryOut(_driven);
+        if (outcome == null) return NothingRan('no driver for ${program.name}');
+        return program.outcomeFromJson(allow.outcomeToJson(outcome));
     }
-    return await program.carriedOutBy(_driven, input, allowed) ??
-        NothingRan('no driver carries out ${program.name}');
   }
 }
 
