@@ -1,4 +1,4 @@
-import 'package:is_tool_definition_vocabulary/is_tool_definition_vocabulary.dart';
+import 'package:checked_json/checked_json.dart';
 
 import 'document_name.dart';
 
@@ -13,26 +13,18 @@ final class FolderListing {
   /// more. Throws a [FormatException] naming the field Graph left out.
   factory FolderListing.fromGraph(JsonObject page) {
     final items = [
-      for (final (i, item) in page.objects('value').indexed)
+      for (final item in page.objects('value'))
         ListedItem._(
-          switch (item.raw('name')) {
-                final String name => DocumentName.parse(name),
-                _ => null,
-              } ??
-              (throw JsonFieldException('value[$i].name', 'a file name')),
+          item.parsed('name', DocumentName.parse, 'a file name'),
           size: switch (item.raw('size')) {
             final int size => size,
             _ => 0,
           },
-          modified:
-              switch (item.raw('lastModifiedDateTime')) {
-                final String time => DateTime.tryParse(time)?.toUtc(),
-                _ => null,
-              } ??
-              (throw JsonFieldException(
-                'value[$i].lastModifiedDateTime',
-                'a date and time',
-              )),
+          modified: item.parsed(
+            'lastModifiedDateTime',
+            (time) => DateTime.tryParse(time)?.toUtc(),
+            'a date and time',
+          ),
           isFolder: item.has('folder'),
         ),
     ]..sort(_newestFirst);

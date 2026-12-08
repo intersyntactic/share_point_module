@@ -1,7 +1,19 @@
 import 'package:is_airlock_api/is_airlock_api.dart';
 import 'package:is_flight_rules/is_flight_rules.dart';
+import 'package:is_sign_in_vocabulary/is_sign_in_vocabulary.dart';
 import 'package:is_tool/is_tool.dart';
 import 'package:is_tool_definition_vocabulary/is_tool_definition_vocabulary.dart';
+import 'package:is_tool_expression_vocabulary/is_tool_expression_vocabulary.dart'
+    show
+        Expression,
+        ListValue,
+        Literal,
+        LiteralValue,
+        RecordKey,
+        RecordOf,
+        RecordValue,
+        Value;
+import 'package:is_web_address_vocabulary/is_web_address_vocabulary.dart';
 import 'package:is_web_request_vocabulary/is_web_request_vocabulary.dart';
 
 import 'document_tools.dart';
@@ -61,9 +73,9 @@ final class DriveFolder {
     GoesAsSignIn(signIn),
   );
 
-  /// `list_documents` as a tool sent as data: one fetch of the folder's
-  /// listing as [signIn], whose JSON the model reads as Graph sent it. Its
-  /// path is one [listingGrant] matches.
+  /// `list_documents` as a tool sent as data: one proposal of the airlock's
+  /// `fetch` program for the folder's listing as [signIn], whose JSON the
+  /// model reads as Graph sent it. Its path is one [listingGrant] matches.
   OneActionTool get listingTool => OneActionTool.of(
     name: listDocumentsName,
     description:
@@ -72,7 +84,15 @@ final class DriveFolder {
         'when it is a folder. Returns the first page only. If the result '
         'contains @odata.nextLink, the folder has more items than shown.',
     input: Input.none,
-    action: Fetch(_graph, _listingRequest, signIn),
+    program: AirlockProgramName.parse(Program.fetch.name)!,
+    programInput: _fetchInput(_listingFetch),
+  );
+
+  WebFetch get _listingFetch => WebFetch(
+    _graph,
+    path: _listingRequest,
+    signIn: signIn,
+    keep: BodyToKeep.text,
   );
 
   String get _folderPath => '/v1.0/drives/$drive/items/$folder';
@@ -99,29 +119,46 @@ final class DriveFolder {
 
 final _graph = Origin.parse('https://graph.microsoft.com')!;
 
+/// [fetch] as the expression whose answer is the `fetch` program's input,
+/// each field spelled by its own vocabulary's wire encoder.
+Expression _fetchInput(WebFetch fetch) => RecordOf(
+  entries: {
+    RecordKey.of('origin'): _literal(encodeOrigin(fetch.origin)),
+    RecordKey.of('path'): _literal(encodeWebPath(fetch.path)),
+    if (fetch.signIn case final signIn?)
+      RecordKey.of('signIn'): _literal(encodeSignIn(signIn)),
+    RecordKey.of('keep'): _literal(encodeBodyToKeep(fetch.keep)),
+  },
+);
+
+/// [json], one of the strings a wire encoder writes, as a literal.
+Expression _literal(Object? json) => switch (Value.fromJson(json)) {
+  final LiteralValue value => Literal(value),
+  ListValue() || RecordValue() => throw StateError('$json is not a literal'),
+};
+
 final _select = QueryOptionName.parse(r'$select')!;
 
 /// The fields of a listing the model is shown. Without a `$select`, Graph
-/// adds each file's `@microsoft.graph.downloadUrl`: a link anyone holding
-/// it can download the file from, signed in or not.
+/// adds each file's `@microsoft.graph.downloadUrl` and
+/// `@microsoft.graph.downloadUrlNoAuth`: links anyone holding them can
+/// download the file from, signed in or not.
 const _shownFields = ['name', 'size', 'lastModifiedDateTime', 'folder'];
 
 /// `list_documents` over [files].
 ToolHandler<(), FolderListing> listDocuments(DriveFolder files) =>
     listDocumentsSpec.handledBy(
       (_) => Program.fetch.runOrFail(
-        WebFetch(
-          _graph,
-          path: files._listingRequest,
-          signIn: files.signIn,
-          keep: BodyToKeep.text,
-        ),
+        files._listingFetch,
         then: (response) => _fromBody(
           response,
           (body) => switch (body) {
             TextBody(:final text) => _listing(text),
             NoBody() => const Failed('Graph sent a listing with no body'),
             BytesBody() => const Failed('Graph sent bytes for a listing'),
+            BodyNotKept() => const Failed(
+              "Graph's listing was not kept: it did not fit the grant's fields",
+            ),
           },
         ),
       ),
@@ -161,6 +198,9 @@ ToolHandler<ReadDocumentCall, DocumentPassage> readDocument(
         BytesBody(:final bytes) => _passage(call, bytes),
         NoBody() => Failed('Graph sent ${call.name} with no body'),
         TextBody() => Failed('Graph sent text for ${call.name}, not its bytes'),
+        BodyNotKept() => Failed(
+          '${call.name} was not kept: the grant keeps only JSON fields',
+        ),
       },
     ),
   );
@@ -183,9 +223,10 @@ Result<T> _fromBody<T>(
 ) => switch (response) {
   SuccessfulResponse(:final body) => read(body),
   RedirectNotFollowedResponse(:final status, :final notFollowed) => Failed(
-    'Graph answered $status, a redirect'
-    '${notFollowed.to == null ? '' : ' to ${notFollowed.to}'} '
-    'that was not followed (${notFollowed.why.name})',
+    'Graph answered $status, a redirect ${switch (notFollowed) {
+      HopRefused(:final to, :final why) => 'to $to that was not followed (${why.name})',
+      NoHop(:final why) => 'that could not be followed (${why.name})',
+    }}',
   ),
   UnsuccessfulResponse(:final status, refusedBecause: final why?) => Failed(
     'Graph answered $status: $why',

@@ -19,6 +19,11 @@ final listDocumentsSpec = ToolSpec<(), FolderListing>(
   output: Output((listing) => listing.forModel),
 );
 
+/// Where a tool call's input begins: always the root of its own object. An
+/// [Input]'s builder is handed values with no path, so a refusal of a
+/// value's content is placed from here.
+final _callInput = JsonObject.of(const {}).path;
+
 /// A call to `read_document`: which document, and the part of its text.
 final class ReadDocumentCall {
   const ReadDocumentCall(
@@ -80,7 +85,10 @@ ToolSpec<ReadDocumentCall, DocumentPassage> readDocumentSpec({
     ),
     (String name, int offset, int maxChars) => ReadDocumentCall(
       DocumentName.parse(name) ??
-          (throw JsonFieldException('name', 'a file name, with no `/`')),
+          (throw JsonFieldException.at(
+            _callInput.named('name'),
+            'a file name, with no `/`',
+          )),
       offset: offset,
       maxChars: maxChars,
     ),

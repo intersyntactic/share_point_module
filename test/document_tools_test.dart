@@ -133,7 +133,7 @@ void main() {
       expect(
         () => _call({'name': '../secrets.docx'}),
         throwsA(
-          isA<JsonFieldException>().having((e) => e.field, 'field', 'name'),
+          isA<JsonFieldException>().having((e) => '${e.path}', 'path', 'name'),
         ),
       );
     });
@@ -280,8 +280,8 @@ void main() {
         ),
         throwsA(
           isA<JsonFieldException>().having(
-            (e) => e.field,
-            'field',
+            (e) => '${e.path}',
+            'path',
             'value[0].lastModifiedDateTime',
           ),
         ),

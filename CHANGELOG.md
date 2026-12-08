@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.2.0
+
+Breaking: on checked_json ^0.6.0, with the packages released on it:
+is_airlock_api ^0.37.0, is_tool ^0.23.0, is_flight_rules ^0.23.0,
+is_tool_definition_vocabulary ^0.11.0, is_documents_module ^0.11.0,
+is_web_request_vocabulary ^0.7.0, is_web_address_vocabulary ^0.3.0 and
+is_sign_in_vocabulary ^0.1.4.
+
+- `listingTool` proposes the airlock's `fetch` program with a TEL record
+  of its input, so its steps are `["propose", "fetch", {"recordOf": …}]`.
+  The old `["propose", "fetch", origin, path, sign-in]` steps are no longer
+  read: a trajectory's `givenTools` from 0.1.0 must be printed again by
+  `listing_rules`.
+- A body the driver did not keep (`BodyNotKept`) is an error for both
+  tools, and a redirect not followed says whether the hop was refused, and
+  to which site, or could not be followed at all.
+- A refusal of a call's input or of Graph's listing names the whole path
+  (`value[0].lastModifiedDateTime`), as `JsonFieldException.path`.
+- Depends on checked_json, is_tool_expression_vocabulary and
+  is_web_address_vocabulary directly, since is_airlock_api and
+  is_tool_definition_vocabulary no longer re-export what it uses.
+- is_sign_in_vocabulary 0.1.4: a refused sign-in no longer repeats the
+  refused value in its `FormatException`.
+- The listing's comment and README name `downloadUrlNoAuth` beside
+  `downloadUrl` as what a `$select` keeps out.
+
 ## 0.1.0
 
 - First release. `GraphId`, `DriveFolder`, `FolderListing`, `DocumentName`,

@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:checked_json/checked_json.dart' show JsonValue;
 import 'package:is_airlock_api/is_airlock_api.dart';
 import 'package:is_share_point_module/is_share_point_module.dart';
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart';
@@ -14,8 +15,9 @@ import 'package:is_relative_path_vocabulary/is_relative_path_vocabulary.dart';
 import 'package:is_shapes/is_shapes.dart'
     show PersonAccounts, RuleName, TrajectoryId;
 import 'package:is_shapes/testing.dart' show fixtureEntryId;
+import 'package:is_sign_in_vocabulary/is_sign_in_vocabulary.dart';
 import 'package:is_tool_definition_vocabulary/is_tool_definition_vocabulary.dart';
-
+import 'package:is_web_address_vocabulary/is_web_address_vocabulary.dart';
 import 'package:is_web_request_vocabulary/is_web_request_vocabulary.dart';
 import 'package:test/test.dart';
 
@@ -68,7 +70,10 @@ final class _AirlockGranting implements ProposesActions {
   /// then runs the decision entry as the web driver reads it, so the
   /// outcome crosses the same JSON a real driver's does.
   @override
-  Future<Outcome<O>> propose<I, O>(Program<I, O> program, I input) async {
+  Future<Outcome<O>> propose<I, O extends Object>(
+    Program<I, O> program,
+    I input,
+  ) async {
     reaches.add(program.reachOf(input));
     final stored = utf8.encode(
       '${ActionProposedByAgentLoop.kind}\n-\n'
@@ -82,7 +87,7 @@ final class _AirlockGranting implements ProposesActions {
     final decision = proposal.decided(
       validUntil: DateTime.utc(2099),
       blocked: {},
-      modelPoolOf: (_) => null,
+      modelDriverOf: (_) => null,
       onRead: (_) => _notHere,
       onWrite: (_) => _notHere,
       onStart: (_) => _notHere,
@@ -102,22 +107,23 @@ final class _AirlockGranting implements ProposesActions {
         row = granted.row;
         return GrantFetch(
           rule: granted.redirects,
+          keeps: const KeepsWholeBody(),
           by: AllowedByRow(granted.row, rules: granted.version),
         );
       },
       onModelCall: (_) => _notHere,
       onReply: (_) => _notHere,
     );
-    switch (AirlockDecisionOnAction.readForDriverPool(
+    switch (AirlockDecisionOnAction.readForDriver(
       decision.toEntryBody(),
-      WebPool.web,
+      WebDriver.web,
     )) {
-      case NotForThisPool():
+      case NotForThisDriver():
         return switch (decision.decision) {
           Deny(:final why) => NothingRan(why),
-          Allow() => fail('an allow for another pool'),
+          Allow() => fail('an allow for another driver'),
         };
-      case ForThisPool(:final allow):
+      case ForThisDriver(:final allow):
         if (allow case AllowedFetch(:final granted)) {
           sent.add((
             fetch: granted.fetch,
@@ -127,7 +133,9 @@ final class _AirlockGranting implements ProposesActions {
         }
         final outcome = await allow.carryOut(_driven);
         if (outcome == null) return NothingRan('no driver for ${program.name}');
-        return program.outcomeFromJson(allow.outcomeToJson(outcome));
+        return program.outcomeFromJson(
+          JsonValue.parse(allow.outcomeToJson(outcome)),
+        );
     }
   }
 }
@@ -209,8 +217,47 @@ _AirlockGranting _world(
   alsoRows: alsoRows,
 );
 
-final _teamSite = Origin.parse('https://contoso.sharepoint.com')!;
-final _oneDrive = Origin.parse('https://contoso-my.sharepoint.com')!;
+final _at = ProposedForTheModelCall.at(0);
+
+/// The fetch the airlock's own reader makes of [tool]'s proposal. Its
+/// expression is a record of literals, so the record's entries are the
+/// input the airlock reads.
+WebFetch _proposedFetch(OneActionTool tool) {
+  final steps = JsonObject.decode(jsonEncode(tool.toJson())).value('steps');
+  final [_, program, expression] = steps.asList().toList();
+  final input = expression.asObject().object('recordOf').object('entries');
+  final stored = utf8.encode(
+    '${ActionProposedByAgentLoop.kind}\n-\n'
+    '${jsonEncode({'place': _at.toJson(), 'program': program.asString(), 'input': input})}',
+  );
+  final proposal = switch (ProposalToDecide.read(
+    stored,
+    _AirlockGranting._trajectory,
+  )) {
+    final ProposalToDecide p => p,
+    NotAProposalToDecide(:final why) => fail('not a proposal: $why'),
+  };
+  WebFetch? read;
+  proposal.decided(
+    validUntil: DateTime.utc(2099),
+    blocked: {},
+    modelDriverOf: (_) => null,
+    onRead: (_) => _AirlockGranting._notHere,
+    onWrite: (_) => _AirlockGranting._notHere,
+    onStart: (_) => _AirlockGranting._notHere,
+    onWebRequests: (_) => _AirlockGranting._notHere,
+    onFetch: (reach) {
+      read = reach.fetch;
+      return _AirlockGranting._notHere;
+    },
+    onModelCall: (_) => _AirlockGranting._notHere,
+    onReply: (_) => _AirlockGranting._notHere,
+  );
+  return read ?? fail('the airlock read no fetch');
+}
+
+final _teamSite = HttpsOrigin.parse('https://contoso.sharepoint.com')!;
+final _oneDrive = HttpsOrigin.parse('https://contoso-my.sharepoint.com')!;
 
 void main() {
   group('list_documents', () {
@@ -259,6 +306,24 @@ void main() {
       final reply = await listDocuments(_files).reply(JsonObject.of({}), world);
       expect(reply.isError, isTrue);
       expect(world.sent, isEmpty);
+    });
+
+    test('a listing the driver did not keep is an error', () async {
+      for (final notKept in [
+        const BodyNotJson(),
+        BodyDoesNotFitFields(JsonPath.top),
+      ]) {
+        final world = _world(_ok(notKept));
+        final reply = await listDocuments(_files)
+            .reply(JsonObject.of({}), world);
+        expect(
+          (reply.isError, reply.forModel),
+          (
+            true,
+            "Graph's listing was not kept: it did not fit the grant's fields",
+          ),
+        );
+      }
     });
 
     test('a refusal from Graph is an error, in its words', () async {
@@ -339,7 +404,7 @@ void main() {
       final world = _world(
         RedirectNotFollowedResponse(
           ResponseStatus.parse(302)! as RedirectStatus,
-          RedirectNotFollowed(WhyNotFollowed.noRedirectGranted, to: _teamSite),
+          HopRefused(WhyHopRefused.noRedirectGranted, to: _teamSite.origin),
         ),
       );
       final reply = await handler.reply(
@@ -435,23 +500,39 @@ void main() {
 
   group('listingTool', () {
     final tool = _files.listingTool;
-    final fetch = switch (tool.action) {
-      final Fetch fetch => fetch,
-    };
+    final fetch = _proposedFetch(tool);
 
     test('reads back the same from its JSON on the wire', () {
       final json = JsonObject.decode(jsonEncode(tool.toJson()));
-      final parsed = OneActionTool.parse(json);
+      final parsed = OneActionTool.parse(json, check: ProposalCheck.none);
       expect(parsed, isNotNull);
       expect(jsonEncode(parsed!.toJson()), jsonEncode(tool.toJson()));
       expect(json.raw('steps'), [
         'propose',
         'fetch',
-        'https://graph.microsoft.com',
-        r'/v1.0/drives/b!drive_1/items/01FOLDER/children'
-            r'?$select=name,size,lastModifiedDateTime,folder',
-        'cam-graph',
+        {
+          'recordOf': {
+            'entries': {
+              'origin': 'https://graph.microsoft.com',
+              'path':
+                  r'/v1.0/drives/b!drive_1/items/01FOLDER/children'
+                  r'?$select=name,size,lastModifiedDateTime,folder',
+              'signIn': 'cam-graph',
+              'keep': 'text',
+            },
+          },
+        },
       ]);
+    });
+
+    test('the airlock reads its proposal as the fetch the Dart handler '
+        'sends', () async {
+      final world = _world(_ok(const TextBody('{"value": []}')));
+      await listDocuments(_files).reply(JsonObject.of({}), world);
+      expect(
+        jsonEncode(Program.fetch.proposal(fetch, at: _at)),
+        jsonEncode(Program.fetch.proposal(world.sent.single.fetch, at: _at)),
+      );
     });
 
     test('takes nothing from the model', () {
