@@ -25,8 +25,8 @@ fetched.
 
 `files.grantToFetch` is the is_flight_rules `GrantToFetch` both tools need:
 the folder's listing, which must carry a `$select` of only the fields the
-model is shown (without one, Graph adds a no-sign-in `downloadUrl` to every
-file), and a file in it by name,
+model is shown (without one, Graph adds a no-sign-in `downloadUrl` and
+`downloadUrlNoAuth` to every file), and a file in it by name,
 `…/items/{folder}:/{name}:/content`, going as the sign-in. It is built from
 the same paths the tools fetch, so it can't drift from them. It is for
 whoever writes the rules, at configuration time, for a person to approve; a
