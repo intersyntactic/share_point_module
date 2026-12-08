@@ -3,7 +3,7 @@
 ## 0.2.0
 
 Breaking: on checked_json ^0.6.0, with the packages released on it:
-is_airlock_api ^0.36.0, is_tool ^0.22.0, is_flight_rules ^0.23.0,
+is_airlock_api ^0.37.0, is_tool ^0.23.0, is_flight_rules ^0.23.0,
 is_tool_definition_vocabulary ^0.11.0, is_documents_module ^0.11.0,
 is_web_request_vocabulary ^0.7.0, is_web_address_vocabulary ^0.3.0 and
 is_sign_in_vocabulary ^0.1.4.
