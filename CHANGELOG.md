@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0
+
+Dependency moves only, onto the checked_json 0.6 window's second pin list:
+is_airlock_api ^0.38.0, is_tool ^0.24.0, is_flight_rules ^0.24.0,
+is_tool_expression_vocabulary ^0.2.1, and is_conversation_vocabulary
+^0.9.0 for the tests. A minor release because each of those is a new minor.
+No API change, and `listing_rules` prints the same bytes as 0.2.0.
+
 ## 0.2.0
 
 Breaking: on checked_json ^0.6.0, with the packages released on it:
