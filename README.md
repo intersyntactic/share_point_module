@@ -12,7 +12,7 @@ from. This package knows where they live and how to fetch them.
 
 ## Tools over a folder's files
 
-`listDocuments(files)` and `readDocument(files, byDefault:, atMost:)` are
+`listDocuments(files)` and `readDocx(files, byDefault:, atMost:)` are
 the two tools, each an is_tool `ToolHandler`. `files` is a `DriveFolder`:
 one folder in a SharePoint or OneDrive drive, its drive and item ids
 (`GraphId`s) as configured, and the sign-in that reads it, such as an app
@@ -38,7 +38,7 @@ What the model is given:
   from a Graph `children` page with `FolderListing.fromGraph`, newest
   first, each item's name, size and when it changed, and whether Graph has
   more than one page.
-- `readDocumentSpec(byDefault:, atMost:)` (`read_document {name, offset?,
+- `readDocxSpec(byDefault:, atMost:)` (`read_docx {name, offset?,
   maxChars?}`): a `DocumentPassage`, made with `DocumentPassage.read(call,
   bytes)`. `maxChars` is 20,000 unasked and 100,000 at most, both shown
   to the model in the schema; a host can pass its own. The text comes

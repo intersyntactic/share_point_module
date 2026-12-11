@@ -172,12 +172,12 @@ Result<FolderListing> _listing(String json) {
   }
 }
 
-/// `read_document` over [files], its `maxChars` [byDefault] and [atMost].
-ToolHandler<ReadDocumentCall, DocumentPassage> readDocument(
+/// `read_docx` over [files], its `maxChars` [byDefault] and [atMost].
+ToolHandler<ReadDocxCall, DocumentPassage> readDocx(
   DriveFolder files, {
-  int byDefault = readDocumentByDefault,
-  int atMost = readDocumentAtMost,
-}) => readDocumentSpec(byDefault: byDefault, atMost: atMost).handledBy((call) {
+  int byDefault = readDocxByDefault,
+  int atMost = readDocxAtMost,
+}) => readDocxSpec(byDefault: byDefault, atMost: atMost).handledBy((call) {
   if (!call.name.value.toLowerCase().endsWith('.docx')) {
     return Failed(
       '${call.name} is not a Word document (.docx), the one '
@@ -206,7 +206,7 @@ ToolHandler<ReadDocumentCall, DocumentPassage> readDocument(
   );
 });
 
-Result<DocumentPassage> _passage(ReadDocumentCall call, List<int> bytes) {
+Result<DocumentPassage> _passage(ReadDocxCall call, List<int> bytes) {
   try {
     return Done(DocumentPassage.read(call, bytes));
   } on FormatException catch (e) {

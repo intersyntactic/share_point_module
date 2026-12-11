@@ -343,8 +343,8 @@ void main() {
     });
   });
 
-  group('read_document', () {
-    final handler = readDocument(_files, byDefault: 1000, atMost: 5000);
+  group('read_docx', () {
+    final handler = readDocx(_files, byDefault: 1000, atMost: 5000);
     final bytes = Uint8List.fromList(docx(p(r('Findings: none.'))));
 
     test('fetches the file by name as bytes and reads its text', () async {
