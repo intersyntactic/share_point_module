@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.4.0
+
+Breaking:
+
+- `read_document` is `read_docx`, which says what it reads: a Word `.docx`.
+  Its Dart names follow: `readDocxSpec`, `ReadDocxCall`, `readDocx`,
+  `readDocxByDefault` and `readDocxAtMost`.
+- `list_documents` is `list_folder`, since it lists all of a folder, not
+  only its documents: `listFolderName`, `listFolderSpec` and `listFolder`.
+- is_airlock_api ^0.39.0, is_tool ^0.25.0 and is_documents_module ^0.12.0
+  (is_document_part_vocabulary 0.5.0 underneath), as the checked_json 0.6
+  window now pins them.
+
+A trajectory's makeup that names either tool needs the new name.
+`listing_rules` prints the tool's new name in `givenTools`; its `rules` row
+is byte-identical to 0.3.0's.
+
 ## 0.3.0
 
 Dependency moves only, onto the checked_json 0.6 window's second pin list:

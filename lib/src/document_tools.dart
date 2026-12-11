@@ -6,12 +6,12 @@ import 'document_name.dart';
 import 'folder_listing.dart';
 
 /// The name of the tool that lists the folder, whichever way it is sent.
-final listDocumentsName = ToolName.of('list_documents');
+final listFolderName = ToolName.of('list_folder');
 
-/// `list_documents`: what the folder a host gave the tool holds. Takes
+/// `list_folder`: what the folder a host gave the tool holds. Takes
 /// nothing; the folder is the host's, never the model's to name.
-final listDocumentsSpec = ToolSpec<(), FolderListing>(
-  name: listDocumentsName,
+final listFolderSpec = ToolSpec<(), FolderListing>(
+  name: listFolderName,
   description:
       "Lists the documents in this folder's files: each one's name, size "
       'and when it was last changed, newest first.',
@@ -24,34 +24,30 @@ final listDocumentsSpec = ToolSpec<(), FolderListing>(
 /// value's content is placed from here.
 final _callInput = JsonObject.of(const {}).path;
 
-/// A call to `read_document`: which document, and the part of its text.
-final class ReadDocumentCall {
-  const ReadDocumentCall(
-    this.name, {
-    required this.offset,
-    required this.maxChars,
-  });
+/// A call to `read_docx`: which document, and the part of its text.
+final class ReadDocxCall {
+  const ReadDocxCall(this.name, {required this.offset, required this.maxChars});
 
   final DocumentName name;
   final int offset;
   final int maxChars;
 }
 
-/// How many characters `read_document` reads when the model doesn't say:
+/// How many characters `read_docx` reads when the model doesn't say:
 /// about 5,000 tokens, a few pages of a report.
-const readDocumentByDefault = 20000;
+const readDocxByDefault = 20000;
 
-/// The most characters one `read_document` call may ask for.
-const readDocumentAtMost = 100000;
+/// The most characters one `read_docx` call may ask for.
+const readDocxAtMost = 100000;
 
-/// `read_document`, its `maxChars` [byDefault] and [atMost]: how much of a
+/// `read_docx`, its `maxChars` [byDefault] and [atMost]: how much of a
 /// report reaches the model unasked, and in one call. Throws an
 /// [ArgumentError] unless 1 <= [byDefault] <= [atMost].
-ToolSpec<ReadDocumentCall, DocumentPassage> readDocumentSpec({
-  int byDefault = readDocumentByDefault,
-  int atMost = readDocumentAtMost,
+ToolSpec<ReadDocxCall, DocumentPassage> readDocxSpec({
+  int byDefault = readDocxByDefault,
+  int atMost = readDocxAtMost,
 }) => ToolSpec(
-  name: ToolName.of('read_document'),
+  name: ToolName.of('read_docx'),
   description:
       "Reads a Word document (.docx) in this folder's files as text, in "
       'light Markdown: at most maxChars characters from offset, and how much '
@@ -69,7 +65,7 @@ ToolSpec<ReadDocumentCall, DocumentPassage> readDocumentSpec({
     Field(
       'name',
       Schema.string(minLength: 1),
-      description: 'The file name, as list_documents gives it.',
+      description: 'The file name, as list_folder gives it.',
     ),
     Field.orDefault(
       'offset',
@@ -83,7 +79,7 @@ ToolSpec<ReadDocumentCall, DocumentPassage> readDocumentSpec({
       byDefault,
       description: 'The most characters to read.',
     ),
-    (String name, int offset, int maxChars) => ReadDocumentCall(
+    (String name, int offset, int maxChars) => ReadDocxCall(
       DocumentName.parse(name) ??
           (throw JsonFieldException.at(
             _callInput.named('name'),
@@ -96,13 +92,13 @@ ToolSpec<ReadDocumentCall, DocumentPassage> readDocumentSpec({
   output: Output((passage) => passage.forModel),
 );
 
-/// Part of a document's text, as `read_document` answers [call].
+/// Part of a document's text, as `read_docx` answers [call].
 final class DocumentPassage {
   const DocumentPassage._(this.name, this.window);
 
   /// The part of [bytes], a `.docx`, that [call] asks for. Throws a
   /// [FormatException] when the bytes are not a Word document, saying why.
-  factory DocumentPassage.read(ReadDocumentCall call, List<int> bytes) =>
+  factory DocumentPassage.read(ReadDocxCall call, List<int> bytes) =>
       DocumentPassage._(
         call.name,
         TextWindow.of(

@@ -73,11 +73,11 @@ final class DriveFolder {
     GoesAsSignIn(signIn),
   );
 
-  /// `list_documents` as a tool sent as data: one proposal of the airlock's
+  /// `list_folder` as a tool sent as data: one proposal of the airlock's
   /// `fetch` program for the folder's listing as [signIn], whose JSON the
   /// model reads as Graph sent it. Its path is one [listingGrant] matches.
   OneActionTool get listingTool => OneActionTool.of(
-    name: listDocumentsName,
+    name: listFolderName,
     description:
         "Lists what is in this folder's files, as Microsoft Graph's JSON: "
         "each item's name, size, when it was last changed, and `folder` "
@@ -145,9 +145,9 @@ final _select = QueryOptionName.parse(r'$select')!;
 /// download the file from, signed in or not.
 const _shownFields = ['name', 'size', 'lastModifiedDateTime', 'folder'];
 
-/// `list_documents` over [files].
-ToolHandler<(), FolderListing> listDocuments(DriveFolder files) =>
-    listDocumentsSpec.handledBy(
+/// `list_folder` over [files].
+ToolHandler<(), FolderListing> listFolder(DriveFolder files) =>
+    listFolderSpec.handledBy(
       (_) => Program.fetch.runOrFail(
         files._listingFetch,
         then: (response) => _fromBody(
@@ -172,12 +172,12 @@ Result<FolderListing> _listing(String json) {
   }
 }
 
-/// `read_document` over [files], its `maxChars` [byDefault] and [atMost].
-ToolHandler<ReadDocumentCall, DocumentPassage> readDocument(
+/// `read_docx` over [files], its `maxChars` [byDefault] and [atMost].
+ToolHandler<ReadDocxCall, DocumentPassage> readDocx(
   DriveFolder files, {
-  int byDefault = readDocumentByDefault,
-  int atMost = readDocumentAtMost,
-}) => readDocumentSpec(byDefault: byDefault, atMost: atMost).handledBy((call) {
+  int byDefault = readDocxByDefault,
+  int atMost = readDocxAtMost,
+}) => readDocxSpec(byDefault: byDefault, atMost: atMost).handledBy((call) {
   if (!call.name.value.toLowerCase().endsWith('.docx')) {
     return Failed(
       '${call.name} is not a Word document (.docx), the one '
@@ -206,7 +206,7 @@ ToolHandler<ReadDocumentCall, DocumentPassage> readDocument(
   );
 });
 
-Result<DocumentPassage> _passage(ReadDocumentCall call, List<int> bytes) {
+Result<DocumentPassage> _passage(ReadDocxCall call, List<int> bytes) {
   try {
     return Done(DocumentPassage.read(call, bytes));
   } on FormatException catch (e) {

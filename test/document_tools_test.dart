@@ -5,14 +5,14 @@ import 'package:test/test.dart';
 
 import 'docx_fixture.dart' show docx, p, r;
 
-final _spec = readDocumentSpec(byDefault: 100, atMost: 1000);
+final _spec = readDocxSpec(byDefault: 100, atMost: 1000);
 
-ReadDocumentCall _call(Map<String, Object?> input) =>
+ReadDocxCall _call(Map<String, Object?> input) =>
     _spec.input.read(JsonObject.of(input));
 
 void main() {
-  test('read_document reads 20,000 characters unasked, 100,000 at most', () {
-    final spec = readDocumentSpec();
+  test('read_docx reads 20,000 characters unasked, 100,000 at most', () {
+    final spec = readDocxSpec();
     expect(spec.input.read(JsonObject.of({'name': 'R.docx'})).maxChars, 20000);
     expect(
       () => spec.input.read(
@@ -22,8 +22,8 @@ void main() {
     );
   });
 
-  test('read_document tells the model what a document loses in reading', () {
-    final description = readDocumentSpec().description;
+  test('read_docx tells the model what a document loses in reading', () {
+    final description = readDocxSpec().description;
     for (final left in [
       '[comment c1',
       '[equation eq1]',
@@ -38,13 +38,13 @@ void main() {
     expect(description, contains('say so when an answer might depend on'));
   });
 
-  test('read_document will not be built with a default past its most', () {
+  test('read_docx will not be built with a default past its most', () {
     expect(
-      () => readDocumentSpec(byDefault: 2000, atMost: 1000),
+      () => readDocxSpec(byDefault: 2000, atMost: 1000),
       throwsArgumentError,
     );
-    expect(() => readDocumentSpec(byDefault: 0), throwsArgumentError);
-    expect(readDocumentSpec(byDefault: 1000, atMost: 1000), isNotNull);
+    expect(() => readDocxSpec(byDefault: 0), throwsArgumentError);
+    expect(readDocxSpec(byDefault: 1000, atMost: 1000), isNotNull);
   });
 
   group('TextWindow', () {
@@ -112,7 +112,7 @@ void main() {
     });
   });
 
-  group('read_document', () {
+  group('read_docx', () {
     test('shows the model its defaults and limits', () {
       final props = _spec.inputSchema.object('properties');
       expect(props.object('maxChars').integer('default'), 100);
@@ -230,7 +230,7 @@ void main() {
     });
   });
 
-  group('list_documents', () {
+  group('list_folder', () {
     final page = JsonObject.decode('''
 {
   "value": [
@@ -244,12 +244,12 @@ void main() {
 }''');
 
     test('takes no input', () {
-      expect(listDocumentsSpec.inputSchema.object('properties').keys, isEmpty);
+      expect(listFolderSpec.inputSchema.object('properties').keys, isEmpty);
     });
 
     test('lists newest first, with sizes and times as a person reads them', () {
       expect(
-        listDocumentsSpec.output.forModel(FolderListing.fromGraph(page)),
+        listFolderSpec.output.forModel(FolderListing.fromGraph(page)),
         '- Newest report.docx (48 KB, changed 2026-11-19 22:14 UTC)\n'
         '- Archive/ (folder, changed 2026-11-18 01:00 UTC)\n'
         '- Older.docx (812 bytes, changed 2026-11-17 09:05 UTC)',

@@ -260,14 +260,14 @@ final _teamSite = HttpsOrigin.parse('https://contoso.sharepoint.com')!;
 final _oneDrive = HttpsOrigin.parse('https://contoso-my.sharepoint.com')!;
 
 void main() {
-  group('list_documents', () {
+  group('list_folder', () {
     const page =
         '{"value": [{"name": "Report.docx", "size": 2048, '
         '"lastModifiedDateTime": "2026-11-19T22:14:03Z", "file": {}}]}';
 
     test('fetches the folder\'s children as text, as the sign-in', () async {
       final world = _world(_ok(TextBody(page)));
-      final reply = await listDocuments(_files).reply(JsonObject.of({}), world);
+      final reply = await listFolder(_files).reply(JsonObject.of({}), world);
       expect(reply.isError, isFalse);
       expect(
         reply.forModel,
@@ -293,7 +293,7 @@ void main() {
         _ok(TextBody(page)),
         grant: _filesIn('01OTHER').grantToFetch,
       );
-      final reply = await listDocuments(_files).reply(JsonObject.of({}), world);
+      final reply = await listFolder(_files).reply(JsonObject.of({}), world);
       expect(reply.isError, isTrue);
       expect(world.sent, isEmpty);
     });
@@ -303,7 +303,7 @@ void main() {
         _ok(TextBody(page)),
         grant: _filesIn('01FOLDER', signIn: 'other-graph').grantToFetch,
       );
-      final reply = await listDocuments(_files).reply(JsonObject.of({}), world);
+      final reply = await listFolder(_files).reply(JsonObject.of({}), world);
       expect(reply.isError, isTrue);
       expect(world.sent, isEmpty);
     });
@@ -314,8 +314,7 @@ void main() {
         BodyDoesNotFitFields(JsonPath.top),
       ]) {
         final world = _world(_ok(notKept));
-        final reply = await listDocuments(_files)
-            .reply(JsonObject.of({}), world);
+        final reply = await listFolder(_files).reply(JsonObject.of({}), world);
         expect(
           (reply.isError, reply.forModel),
           (
@@ -328,7 +327,7 @@ void main() {
 
     test('a refusal from Graph is an error, in its words', () async {
       final world = _world(_refused(403, 'accessDenied'));
-      final reply = await listDocuments(_files).reply(JsonObject.of({}), world);
+      final reply = await listFolder(_files).reply(JsonObject.of({}), world);
       expect(
         (reply.isError, reply.forModel),
         (true, 'Graph answered 403: accessDenied'),
@@ -337,14 +336,14 @@ void main() {
 
     test('a listing that is not Graph\'s shape is an error', () async {
       final world = _world(_ok(TextBody('{"nope": 1}')));
-      final reply = await listDocuments(_files).reply(JsonObject.of({}), world);
+      final reply = await listFolder(_files).reply(JsonObject.of({}), world);
       expect(reply.isError, isTrue);
       expect(reply.forModel, contains('`value`'));
     });
   });
 
-  group('read_document', () {
-    final handler = readDocument(_files, byDefault: 1000, atMost: 5000);
+  group('read_docx', () {
+    final handler = readDocx(_files, byDefault: 1000, atMost: 5000);
     final bytes = Uint8List.fromList(docx(p(r('Findings: none.'))));
 
     test('fetches the file by name as bytes and reads its text', () async {
@@ -528,7 +527,7 @@ void main() {
     test('the airlock reads its proposal as the fetch the Dart handler '
         'sends', () async {
       final world = _world(_ok(const TextBody('{"value": []}')));
-      await listDocuments(_files).reply(JsonObject.of({}), world);
+      await listFolder(_files).reply(JsonObject.of({}), world);
       expect(
         jsonEncode(Program.fetch.proposal(fetch, at: _at)),
         jsonEncode(Program.fetch.proposal(world.sent.single.fetch, at: _at)),
