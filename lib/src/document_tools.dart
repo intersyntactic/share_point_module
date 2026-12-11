@@ -6,12 +6,12 @@ import 'document_name.dart';
 import 'folder_listing.dart';
 
 /// The name of the tool that lists the folder, whichever way it is sent.
-final listDocumentsName = ToolName.of('list_documents');
+final listFolderName = ToolName.of('list_folder');
 
-/// `list_documents`: what the folder a host gave the tool holds. Takes
+/// `list_folder`: what the folder a host gave the tool holds. Takes
 /// nothing; the folder is the host's, never the model's to name.
-final listDocumentsSpec = ToolSpec<(), FolderListing>(
-  name: listDocumentsName,
+final listFolderSpec = ToolSpec<(), FolderListing>(
+  name: listFolderName,
   description:
       "Lists the documents in this folder's files: each one's name, size "
       'and when it was last changed, newest first.',
@@ -65,7 +65,7 @@ ToolSpec<ReadDocxCall, DocumentPassage> readDocxSpec({
     Field(
       'name',
       Schema.string(minLength: 1),
-      description: 'The file name, as list_documents gives it.',
+      description: 'The file name, as list_folder gives it.',
     ),
     Field.orDefault(
       'offset',

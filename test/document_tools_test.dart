@@ -230,7 +230,7 @@ void main() {
     });
   });
 
-  group('list_documents', () {
+  group('list_folder', () {
     final page = JsonObject.decode('''
 {
   "value": [
@@ -244,12 +244,12 @@ void main() {
 }''');
 
     test('takes no input', () {
-      expect(listDocumentsSpec.inputSchema.object('properties').keys, isEmpty);
+      expect(listFolderSpec.inputSchema.object('properties').keys, isEmpty);
     });
 
     test('lists newest first, with sizes and times as a person reads them', () {
       expect(
-        listDocumentsSpec.output.forModel(FolderListing.fromGraph(page)),
+        listFolderSpec.output.forModel(FolderListing.fromGraph(page)),
         '- Newest report.docx (48 KB, changed 2026-11-19 22:14 UTC)\n'
         '- Archive/ (folder, changed 2026-11-18 01:00 UTC)\n'
         '- Older.docx (812 bytes, changed 2026-11-17 09:05 UTC)',

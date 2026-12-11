@@ -12,7 +12,7 @@ from. This package knows where they live and how to fetch them.
 
 ## Tools over a folder's files
 
-`listDocuments(files)` and `readDocx(files, byDefault:, atMost:)` are
+`listFolder(files)` and `readDocx(files, byDefault:, atMost:)` are
 the two tools, each an is_tool `ToolHandler`. `files` is a `DriveFolder`:
 one folder in a SharePoint or OneDrive drive, its drive and item ids
 (`GraphId`s) as configured, and the sign-in that reads it, such as an app
@@ -34,7 +34,7 @@ running tool proposes requests and never grants them.
 
 What the model is given:
 
-- `listDocumentsSpec` (`list_documents`, no input): a `FolderListing`, read
+- `listFolderSpec` (`list_folder`, no input): a `FolderListing`, read
   from a Graph `children` page with `FolderListing.fromGraph`, newest
   first, each item's name, size and when it changed, and whether Graph has
   more than one page.
@@ -57,7 +57,7 @@ tool's result from the logbook.
 
 ## The listing as a tool sent as data
 
-`files.listingTool` is `list_documents` as an is_tool_definition_vocabulary `OneActionTool`,
+`files.listingTool` is `list_folder` as an is_tool_definition_vocabulary `OneActionTool`,
 stage 1 of tools as data: no input, and one `Fetch` of the folder's listing
 as the sign-in, whose JSON the model reads as Graph sent it. Its description
 says it returns the first page only, and that `@odata.nextLink` in the
